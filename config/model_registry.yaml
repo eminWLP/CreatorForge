@@ -1,0 +1,95 @@
+# CreatorForge Model Registry
+# Strict commercial_safe gate: models with non-commercial weights (CPML, CC-BY-NC, Flux.1-dev)
+# are explicitly marked commercial_safe: false and blocked in production mode.
+
+models:
+  qwen3:8b:
+    role: llm_primary
+    runtime: ollama
+    license: Apache-2.0
+    commercial_safe: true
+    vram_mb: 5400
+    quantization: Q4_K_M
+    notes: "Primary Turkish scriptwriting, reasoning, and tool-calling model (max 8K-16K ctx on 8GB VRAM)."
+
+  qwen3:4b:
+    role: llm_fast
+    runtime: ollama
+    license: Apache-2.0
+    commercial_safe: true
+    vram_mb: 2600
+    quantization: Q4_K_M
+    notes: "Fast JSON extraction, routing, and fallback LLM."
+
+  gemma3:4b:
+    role: llm_vision
+    runtime: ollama
+    license: Gemma Terms of Use
+    commercial_safe: true
+    vram_mb: 3400
+    quantization: Q4_K_M
+    notes: "Multimodal vision critique for thumbnails and generated frames."
+
+  qwen3-tts-0.6b-tr:
+    role: tts_primary
+    runtime: qwen_tts
+    license: Apache-2.0
+    commercial_safe: true
+    vram_mb: 3200
+    quantization: bf16
+    notes: "Turkish-adapted Qwen3-TTS 0.6B checkpoint."
+
+  piper-tr-fahrettin:
+    role: tts_fallback
+    runtime: piper1-gpl
+    license: GPL-3.0 (engine) / Audit MODEL_CARD
+    commercial_safe: true
+    vram_mb: 0
+    quantization: onnx
+    notes: "Zero-VRAM CPU fallback via isolated piper1-gpl subprocess."
+
+  flux.1-schnell-nf4:
+    role: image_primary
+    runtime: comfyui
+    license: Apache-2.0
+    commercial_safe: true
+    vram_mb: 7200
+    quantization: NF4
+    notes: "Primary 1024x1024 keyframe & thumbnail generator via ComfyUI --lowvram."
+
+  faster-whisper-large-v3-turbo:
+    role: asr_subtitles
+    runtime: faster-whisper
+    license: MIT
+    commercial_safe: true
+    vram_mb: 2800
+    quantization: int8
+    notes: "Word-level Turkish subtitle alignment."
+
+  # --- BLOCKED NON-COMMERCIAL MODELS (Audit Trail) ---
+  xtts-v2:
+    role: tts_blocked
+    runtime: coqui
+    license: CPML-1.0
+    commercial_safe: false
+    vram_mb: 3500
+    quantization: fp16
+    notes: "BLOCKED: Coqui Public Model License prohibits commercial YouTube monetization."
+
+  mms-tts-tur:
+    role: tts_blocked
+    runtime: transformers
+    license: CC-BY-NC-4.0
+    commercial_safe: false
+    vram_mb: 500
+    quantization: fp32
+    notes: "BLOCKED: Non-Commercial license prohibits monetization."
+
+  flux.1-dev:
+    role: image_blocked
+    runtime: comfyui
+    license: FLUX.1-dev Non-Commercial License
+    commercial_safe: false
+    vram_mb: 7600
+    quantization: NF4
+    notes: "BLOCKED: Non-commercial weights; use flux.1-schnell (Apache 2.0) instead."

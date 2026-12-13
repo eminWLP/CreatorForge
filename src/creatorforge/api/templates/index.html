@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CreatorForge — Local AI YouTube Studio</title>
+  <style>
+    :root {
+      --bg: #0b0d10; --surface: #13171d; --border: #232a35;
+      --text: #e6edf3; --muted: #8b949e;
+      --accent: #3fb950; --warn: #d29922; --danger: #f85149;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; padding: 2rem; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; background: var(--bg); color: var(--text); line-height: 1.5; }
+    header { display: flex; justify-content: space-between; align-items: baseline; border-bottom: 1px solid var(--border); padding-bottom: 1rem; margin-bottom: 2rem; }
+    h1 { margin: 0; font-size: 1.4rem; letter-spacing: -0.02em; }
+    .badge { font-size: 0.72rem; padding: 0.18rem 0.55rem; border-radius: 999px; border: 1px solid var(--border); color: var(--muted); display: inline-block; }
+    .badge.ok { color: var(--accent); border-color: var(--accent); }
+    .badge.warn { color: var(--warn); border-color: var(--warn); }
+    .badge.blocked { color: var(--danger); border-color: var(--danger); }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 1.25rem; margin-bottom: 1.5rem; }
+    .card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 1.25rem; margin-bottom: 1.5rem; }
+    .card h2 { margin: 0 0 0.75rem 0; font-size: 0.9rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+    th, td { text-align: left; padding: 0.55rem 0.5rem; border-bottom: 1px solid var(--border); vertical-align: top; }
+    th { color: var(--muted); font-weight: 500; }
+    form.inline { display: flex; gap: 0.5rem; flex-wrap: wrap; align-items: center; }
+    input, select, textarea, button {
+      background: var(--bg); color: var(--text); border: 1px solid var(--border);
+      padding: 0.45rem 0.65rem; border-radius: 6px; font-size: 0.85rem;
+    }
+    textarea { width: 100%; min-height: 70px; margin: 0.4rem 0; font-family: inherit; }
+    button { background: var(--accent); color: #061008; border: none; font-weight: 600; cursor: pointer; }
+    button.secondary { background: #21262d; color: var(--text); border: 1px solid var(--border); }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>CreatorForge Studio</h1>
+    <span class="badge ok">Local-First · $0 Runtime · YPP Safe</span>
+  </header>
+
+  <section class="grid">
+    <div class="card">
+      <h2>GPU Telemetry (8 GB Budget)</h2>
+      {% if gpu.available %}
+        <p><strong>{{ gpu.name }}</strong></p>
+        <p>{{ gpu.used_mb }} MB used / {{ gpu.total_mb }} MB total ({{ gpu.free_mb }} MB free)</p>
+      {% else %}
+        <p>NVIDIA GPU telemetry unavailable.</p>
+      {% endif %}
+    </div>
+
+    <div class="card">
+      <h2>New Channel Project</h2>
+      <form class="inline" action="/ui/projects" method="post">
+        <input type="text" name="name" placeholder="Channel Name" required />
+        <input type="text" name="niche" placeholder="Niche (e.g. Bilim & Tarih)" required />
+        <button type="submit">Create</button>
+      </form>
+      {% if projects %}
+      <hr style="border: none; border-top: 1px solid var(--border); margin: 1rem 0;" />
+      <h2>New Episode</h2>
+      <form class="inline" action="/ui/episodes" method="post">
+        <select name="project_id">
+          {% for p in projects %}<option value="{{ p.id }}">{{ p.name }}</option>{% endfor %}
+        </select>
+        <input type="text" name="title" placeholder="Episode Title" required />
+        <select name="fmt"><option value="short">Short (9:16)</option><option value="long">Long (16:9)</option></select>
+        <label style="font-size:0.8rem;"><input type="checkbox" name="contains_synthetic_media" value="true" /> Synthetic AI Media</label>
+        <button type="submit">Add Episode</button>
+      </form>
+      {% endif %}
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>Production Queue &amp; 3 Human Approval Gates</h2>
+    {% if episodes %}
+    <table>
+      <thead>
+        <tr><th>Episode</th><th>Gates (1 / 2 / 3)</th><th>Script &amp; Feedback</th><th>QA Policy Audit</th></tr>
+      </thead>
+      <tbody>
+        {% for ep in episodes %}
+        {% set qa = qa_map[ep.id] %}
+        <tr>
+          <td>
+            <strong>{{ ep.title }}</strong><br />
+            <span class="badge">{{ ep.format }}</span>
+            <span class="badge">{{ ep.status }}</span>
+            {% if ep.contains_synthetic_media %}<span class="badge warn">AI Disclosure</span>{% endif %}
+          </td>
+          <td>
+            <form class="inline" action="/ui/episodes/{{ ep.id }}/approve/topic" method="post" style="margin-bottom:4px;">
+              <button type="submit" class="{{ 'ok' if ep.topic_approved else 'secondary' }}">
+                Gate 1: Topic {{ '✓' if ep.topic_approved else 'Approve' }}
+              </button>
+            </form>
+            <form class="inline" action="/ui/episodes/{{ ep.id }}/approve/script" method="post" style="margin-bottom:4px;">
+              <button type="submit" class="{{ 'ok' if ep.script_approved else 'secondary' }}">
+                Gate 2: Script {{ '✓' if ep.script_approved else 'Approve' }}
+              </button>
+            </form>
+            <form class="inline" action="/ui/episodes/{{ ep.id }}/approve/publish" method="post">
+              <button type="submit" class="{{ 'ok' if ep.publish_approved else 'secondary' }}">
+                Gate 3: Publish {{ '✓' if ep.publish_approved else 'Authorize' }}
+              </button>
+            </form>
+          </td>
+          <td>
+            <form action="/ui/episodes/{{ ep.id }}/script" method="post">
+              <textarea name="script_text" placeholder="Turkish script...">{{ ep.script_text or '' }}</textarea>
+              <input type="text" name="lesson_note" placeholder="Lesson learned (optional)" style="width:70%;" />
+              <button type="submit" class="secondary">Save &amp; Learn</button>
+            </form>
+          </td>
+          <td>
+            {% if qa.passed %}<span class="badge ok">QA PASSED</span>{% else %}<span class="badge blocked">BLOCKED</span>{% endif %}
+            <ul style="margin:0.4rem 0 0 1rem; padding:0; font-size:0.78rem;">
+              {% for b in qa.blockers %}<li style="color:var(--danger);">{{ b }}</li>{% endfor %}
+              {% for w in qa.warnings %}<li style="color:var(--warn);">{{ w }}</li>{% endfor %}
+            </ul>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% else %}
+      <p style="color: var(--muted);">Create a project and episode above to start production.</p>
+    {% endif %}
+  </section>
+
+  <section class="card">
+    <h2>Model Registry &amp; Commercial License Gate</h2>
+    <table>
+      <thead><tr><th>Model</th><th>Role</th><th>Runtime</th><th>VRAM</th><th>License</th><th>Status</th></tr></thead>
+      <tbody>
+        {% for m in models %}
+        <tr>
+          <td><code>{{ m.name }}</code></td><td>{{ m.role }}</td><td>{{ m.runtime }}</td>
+          <td>{{ m.vram_mb }} MB</td><td>{{ m.license }}</td>
+          <td>{% if m.commercial_safe %}<span class="badge ok">ALLOWED</span>{% else %}<span class="badge blocked">BLOCKED</span>{% endif %}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </section>
+</body>
+</html>

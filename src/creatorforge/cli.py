@@ -1,0 +1,56 @@
+"""Typer CLI for CreatorForge."""
+
+from __future__ import annotations
+
+import shutil
+
+import httpx
+import typer
+import uvicorn
+
+from creatorforge.config import ModelRegistry, load_settings
+from creatorforge.db.database import Database
+from creatorforge.gpu.lease_manager import get_gpu_telemetry
+
+app = typer.Typer(help="CreatorForge: Local-first AI YouTube studio CLI.")
+
+
+@app.command("init-db")
+def init_db() -> None:
+    """Initialize the local SQLite database."""
+    cfg = load_settings()
+    db = Database(cfg.db_path)
+    db.initialize()
+    typer.echo(f"Initialized database at {cfg.db_path}")
+
+
+@app.command("doctor")
+def doctor() -> None:
+    """Check GPU VRAM, Ollama, FFmpeg, and Model Registry status."""
+    cfg = load_settings()
+    gpu = get_gpu_telemetry()
+    typer.echo(f"GPU: {gpu.name} ({gpu.free_mb} MB free / {gpu.total_mb} MB total)" if gpu.available else "GPU: unavailable")
+
+    ffmpeg_path = shutil.which("ffmpeg")
+    typer.echo(f"FFmpeg: {ffmpeg_path or 'MISSING (install via winget install Gyan.FFmpeg)'}")
+
+    try:
+        r = httpx.get(f"{cfg.ollama_base_url}/api/tags", timeout=3.0)
+        models = [m["name"] for m in r.json().get("models", [])]
+        typer.echo(f"Ollama: running ({len(models)} models pulled)")
+    except (httpx.HTTPError, ValueError):
+        typer.echo(f"Ollama: not reachable at {cfg.ollama_base_url}")
+
+    registry = ModelRegistry.from_yaml(cfg.registry_path)
+    safe_count = sum(1 for m in registry.list_all() if m.commercial_safe)
+    typer.echo(f"Model Registry: {safe_count} commercial-safe, {len(registry.list_all()) - safe_count} blocked")
+
+
+@app.command("serve")
+def serve(host: str = "127.0.0.1", port: int = 8420) -> None:
+    """Start the CreatorForge local web dashboard."""
+    uvicorn.run("creatorforge.api.app:create_app", factory=True, host=host, port=port, reload=False)
+
+
+if __name__ == "__main__":
+    app()
