@@ -48,9 +48,9 @@ class Qwen3TTSBackend:
         output_path.parent.mkdir(parents=True, exist_ok=True)
 
         async with self.lease_manager.lease(f"tts:{self.spec.name}", self.spec.vram_mb):
-            import soundfile as sf  # type: ignore[import-not-found]
-            import torch  # type: ignore[import-not-found]
-            from qwen_tts import Qwen3TTSModel  # type: ignore[import-not-found]
+            import soundfile as sf
+            import torch
+            from qwen_tts import Qwen3TTSModel
 
             model = Qwen3TTSModel.from_pretrained(
                 self.model_id,

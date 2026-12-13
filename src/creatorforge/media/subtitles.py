@@ -130,7 +130,7 @@ class WhisperSubtitleEngine:
 
     async def transcribe(self, audio_path: Path, language: str = "tr") -> list[SubtitleSegment]:
         async with self.lease_manager.lease(f"asr:{self.spec.name}", self.spec.vram_mb):
-            from faster_whisper import WhisperModel  # type: ignore[import-not-found]
+            from faster_whisper import WhisperModel
 
             model = WhisperModel(self.model_size, device="cuda", compute_type="int8")
             raw_segments, _ = model.transcribe(str(audio_path), language=language, word_timestamps=True)

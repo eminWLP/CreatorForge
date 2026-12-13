@@ -1,6 +1,7 @@
 # CreatorForge Model Registry
 # Strict commercial_safe gate: models with non-commercial weights (CPML, CC-BY-NC, Flux.1-dev)
 # are explicitly marked commercial_safe: false and blocked in production mode.
+# capability_tier (1-10) lets ModelRouter automatically adopt stronger models as they are added.
 
 models:
   qwen3:8b:
@@ -10,6 +11,10 @@ models:
     commercial_safe: true
     vram_mb: 5400
     quantization: Q4_K_M
+    capability_tier: 7
+    capabilities: ["reasoning_deep", "turkish_script", "structured_fast", "tool_calling"]
+    max_ctx: 16384
+    supports_thinking: true
     notes: "Primary Turkish scriptwriting, reasoning, and tool-calling model (max 8K-16K ctx on 8GB VRAM)."
 
   qwen3:4b:
@@ -19,6 +24,10 @@ models:
     commercial_safe: true
     vram_mb: 2600
     quantization: Q4_K_M
+    capability_tier: 5
+    capabilities: ["structured_fast", "turkish_script", "tool_calling"]
+    max_ctx: 32768
+    supports_thinking: true
     notes: "Fast JSON extraction, routing, and fallback LLM."
 
   gemma3:4b:
@@ -28,6 +37,10 @@ models:
     commercial_safe: true
     vram_mb: 3400
     quantization: Q4_K_M
+    capability_tier: 6
+    capabilities: ["vision_critique", "structured_fast"]
+    max_ctx: 16384
+    supports_thinking: false
     notes: "Multimodal vision critique for thumbnails and generated frames."
 
   qwen3-tts-0.6b-tr:
@@ -37,6 +50,8 @@ models:
     commercial_safe: true
     vram_mb: 3200
     quantization: bf16
+    capability_tier: 7
+    capabilities: ["tts_turkish", "voice_cloning"]
     notes: "Turkish-adapted Qwen3-TTS 0.6B checkpoint."
 
   piper-tr-fahrettin:
@@ -46,6 +61,8 @@ models:
     commercial_safe: true
     vram_mb: 0
     quantization: onnx
+    capability_tier: 4
+    capabilities: ["tts_turkish", "tts_cpu"]
     notes: "Zero-VRAM CPU fallback via isolated piper1-gpl subprocess."
 
   flux.1-schnell-nf4:
@@ -55,6 +72,8 @@ models:
     commercial_safe: true
     vram_mb: 7200
     quantization: NF4
+    capability_tier: 8
+    capabilities: ["image_gen"]
     notes: "Primary 1024x1024 keyframe & thumbnail generator via ComfyUI --lowvram."
 
   faster-whisper-large-v3-turbo:
@@ -64,6 +83,8 @@ models:
     commercial_safe: true
     vram_mb: 2800
     quantization: int8
+    capability_tier: 8
+    capabilities: ["asr_turkish", "word_timestamps"]
     notes: "Word-level Turkish subtitle alignment."
 
   # --- BLOCKED NON-COMMERCIAL MODELS (Audit Trail) ---
@@ -74,6 +95,8 @@ models:
     commercial_safe: false
     vram_mb: 3500
     quantization: fp16
+    capability_tier: 1
+    capabilities: []
     notes: "BLOCKED: Coqui Public Model License prohibits commercial YouTube monetization."
 
   mms-tts-tur:
@@ -83,6 +106,8 @@ models:
     commercial_safe: false
     vram_mb: 500
     quantization: fp32
+    capability_tier: 1
+    capabilities: []
     notes: "BLOCKED: Non-Commercial license prohibits monetization."
 
   flux.1-dev:
@@ -92,4 +117,6 @@ models:
     commercial_safe: false
     vram_mb: 7600
     quantization: NF4
+    capability_tier: 1
+    capabilities: []
     notes: "BLOCKED: Non-commercial weights; use flux.1-schnell (Apache 2.0) instead."

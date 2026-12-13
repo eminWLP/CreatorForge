@@ -20,7 +20,7 @@ class StudioRepository:
                 "INSERT INTO projects (name, channel_handle, language, niche) VALUES (?, ?, ?, ?)",
                 (name, channel_handle, language, niche),
             )
-            project_id = int(cur.lastrowid)
+            project_id = int(cur.lastrowid or 0)
             self._log(conn, "system", "create_project", "project", str(project_id), {"name": name})
             return project_id
 
@@ -44,7 +44,7 @@ class StudioRepository:
                 """,
                 (project_id, title, fmt, int(contains_synthetic_media)),
             )
-            ep_id = int(cur.lastrowid)
+            ep_id = int(cur.lastrowid or 0)
             self._log(conn, "system", "create_episode", "episode", str(ep_id), {"title": title, "format": fmt})
             return ep_id
 
@@ -140,7 +140,7 @@ class StudioRepository:
                     source_url,
                 ),
             )
-            return int(cur.lastrowid)
+            return int(cur.lastrowid or 0)
 
     def get_episode_attributions(self, episode_id: int) -> list[str]:
         """Return all non-empty attribution strings required for an episode's description."""
@@ -172,7 +172,7 @@ class StudioRepository:
                 """,
                 (episode_id, gate_name, category, original_text, corrected_text, notes),
             )
-            fb_id = int(cur.lastrowid)
+            fb_id = int(cur.lastrowid or 0)
             self._log(conn, "human", "record_feedback", "episode", str(episode_id), {"category": category})
             return fb_id
 
@@ -200,7 +200,7 @@ class StudioRepository:
                 """,
                 (agent_role, version_tag, template_text, eval_score, int(activate)),
             )
-            pv_id = int(cur.lastrowid)
+            pv_id = int(cur.lastrowid or 0)
             self._log(conn, "system", "create_prompt_version", "prompt_version", str(pv_id), {"role": agent_role, "tag": version_tag})
             return pv_id
 
@@ -238,7 +238,7 @@ class StudioRepository:
                 """,
                 (agent_role, lesson_text, source_feedback_id, confidence),
             )
-            return int(cur.lastrowid)
+            return int(cur.lastrowid or 0)
 
     def search_lessons(self, agent_role: str, query: str = "", limit: int = 5) -> list[str]:
         """Retrieve relevant lessons using zero-VRAM SQLite FTS5 or recent high-confidence fallback."""

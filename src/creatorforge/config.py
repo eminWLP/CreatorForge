@@ -20,6 +20,10 @@ class ModelSpec(BaseModel):
     commercial_safe: bool
     vram_mb: int = Field(ge=0)
     quantization: str
+    capability_tier: int = Field(default=5, ge=1, le=10)
+    capabilities: list[str] = Field(default_factory=list)
+    max_ctx: int = Field(default=8192, ge=1024)
+    supports_thinking: bool = False
     notes: str = ""
 
 

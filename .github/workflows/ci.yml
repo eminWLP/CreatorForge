@@ -1,0 +1,24 @@
+name: CreatorForge CI
+
+on:
+  push:
+    branches: ["main"]
+  pull_request:
+    branches: ["main"]
+
+jobs:
+  verify:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v4
+      - name: Install Python 3.12 and dependencies
+        run: |
+          uv venv --python 3.12
+          uv pip install -e ".[dev]"
+      - name: Lint (ruff)
+        run: .venv\Scripts\ruff.exe check src tests
+      - name: Typecheck (mypy --strict)
+        run: .venv\Scripts\mypy.exe src
+      - name: Test (pytest)
+        run: .venv\Scripts\pytest.exe -v

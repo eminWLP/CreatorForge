@@ -49,7 +49,7 @@ class OpenverseClient:
         return await self._search("audio", query, limit=limit)
 
     async def _search(self, media_type: str, query: str, limit: int) -> list[OpenverseAsset]:
-        params = {
+        params: dict[str, str | int] = {
             "q": query,
             "license_type": "commercial",
             "page_size": min(limit, 20),

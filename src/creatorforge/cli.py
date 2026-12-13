@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import asyncio
 import shutil
+from pathlib import Path
 
 import httpx
 import typer
@@ -10,7 +12,10 @@ import uvicorn
 
 from creatorforge.config import ModelRegistry, load_settings
 from creatorforge.db.database import Database
+from creatorforge.evals.runner import EvalRunner
 from creatorforge.gpu.lease_manager import get_gpu_telemetry
+from creatorforge.llm.ollama_client import OllamaClient
+from creatorforge.llm.router import ModelRouter
 from creatorforge.mcp.server import main as mcp_main
 from creatorforge.plugins.registry import PluginRegistry
 
@@ -56,6 +61,23 @@ def doctor() -> None:
 def mcp_serve() -> None:
     """Start CreatorForge MCP STDIO server for LocalAgentBridge and host agents."""
     mcp_main()
+
+
+@app.command("eval")
+def run_eval(
+    model: str = typer.Option("", help="Explicit Ollama model name; defaults to ModelRouter selection."),
+    golden_path: str = typer.Option("evals/golden_cases.yaml", help="Path to golden cases YAML."),
+) -> None:
+    """Benchmark an LLM model against golden Turkish YouTube test cases."""
+    cfg = load_settings()
+    registry = ModelRegistry.from_yaml(cfg.registry_path)
+    target_model = model or ModelRouter(registry).select("turkish_script").model_name
+    runner = EvalRunner(Path(golden_path))
+    llm = OllamaClient(base_url=cfg.ollama_base_url, registry=registry)
+    report = asyncio.run(runner.run(llm=llm, model=target_model))
+    typer.echo(
+        f"Eval [{report.model_name}]: avg_score={report.average_score}, pass_rate={report.pass_rate * 100:.0f}%"
+    )
 
 
 @app.command("serve")

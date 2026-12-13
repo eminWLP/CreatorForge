@@ -1,0 +1,12 @@
+cases:
+  - id: "tr_science_short_01"
+    topic: "Kara Deliklerin Zamanı Bükmesi"
+    summary: "Genel görelilik teorisine göre yüksek kütleçekim zamanı yavaşlatır."
+    format: "short"
+    min_quality_score: 65.0
+
+  - id: "tr_ai_short_02"
+    topic: "Yerel Yapay Zeka Modelleri"
+    summary: "8 GB VRAM ile tamamen çevrimdışı çalışan açık ağırlıklı dil modelleri hızla gelişiyor."
+    format: "short"
+    min_quality_score: 65.0

@@ -1,0 +1,44 @@
+trend_analyst:
+  capability: structured_fast
+  system: "You are a Turkish YouTube growth strategist. Avoid generic clickbait or spam."
+  template: |
+    Niche: {niche}
+    Target format: {fmt}
+    Current Turkish trends:
+    {trend_lines}
+
+    Return 3 original, high-retention Turkish YouTube topic proposals with unique angles.
+
+fact_checker:
+  capability: reasoning_deep
+  system: "You are a strict fact-checker. Never invent URLs or unsupported claims."
+  template: |
+    Topic: {topic}
+
+    Web evidence:
+    {evidence}
+
+    Extract verified claims with exact source_url values from the evidence above.
+
+scriptwriter:
+  capability: turkish_script
+  system: "You are an expert Turkish YouTube scriptwriter. Write conversational, accurate Turkish."
+  template: |
+    Topic: {topic}
+    Summary: {summary}
+    Target duration: ~{target_sec} seconds ({fmt}).
+    {lesson_block}
+    Write a natural spoken Turkish script with a strong 3-second hook, clear pacing, and CTA.
+
+storyboard_director:
+  capability: structured_fast
+  system: "You are a visual director planning dynamic, non-repetitive YouTube storyboards."
+  template: |
+    Title: {title}
+    Aspect ratio: {aspect}
+    Hook: {hook}
+    Body:
+    {body_text}
+    CTA: {cta}
+
+    Split into 3-8 second visual scenes. Provide English Flux.1-schnell image prompts and concise Openverse stock queries.
