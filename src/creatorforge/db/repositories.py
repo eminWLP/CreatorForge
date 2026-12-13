@@ -92,17 +92,17 @@ class StudioRepository:
     def approve_gate(self, episode_id: int, gate: str, actor: str = "human") -> None:
         """Approve one of the 3 mandatory human gates: topic, script, or publish."""
         gate_col_map = {
-            "topic": "topic_approved",
-            "script": "script_approved",
-            "publish": "publish_approved",
+            "topic": ("topic_approved", "topic_approved"),
+            "script": ("script_approved", "script_approved"),
+            "publish": ("publish_approved", "publish_authorized"),
         }
         if gate not in gate_col_map:
             raise ValueError(f"Invalid gate '{gate}'. Must be one of: {list(gate_col_map)}")
-        col = gate_col_map[gate]
+        col, next_status = gate_col_map[gate]
         with self.db.connect() as conn:
             conn.execute(
-                f"UPDATE episodes SET {col} = 1, updated_at = datetime('now') WHERE id = ?",
-                (episode_id,),
+                f"UPDATE episodes SET {col} = 1, status = ?, updated_at = datetime('now') WHERE id = ?",
+                (next_status, episode_id),
             )
             self._log(conn, actor, f"approve_{gate}", "episode", str(episode_id), {})
 
