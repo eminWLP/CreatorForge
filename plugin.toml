@@ -1,0 +1,5 @@
+name = "creatorforge"
+version = "0.2.0"
+description = "Local-first autonomous AI YouTube production studio bridge for LocalAgentBridge."
+requested_permissions = ["workspace:read", "mcp:call"]
+entrypoint = "creatorforge.mcp.server:main"

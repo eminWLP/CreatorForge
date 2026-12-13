@@ -11,15 +11,22 @@ from creatorforge.agents.pipeline_agents import (
     TrendAnalystAgent,
 )
 from creatorforge.agents.qa_auditor import PolicyQAAuditor, QAReport
+from creatorforge.agents.quality_scorer import TurkishQualityScorer
 from creatorforge.agents.schemas import StoryboardPlan, TopicProposal
 from creatorforge.db.repositories import StudioRepository
-from creatorforge.media.comfyui import ComfyUIClient
-from creatorforge.media.subtitles import SubtitleSegment, WhisperSubtitleEngine, format_ass
-from creatorforge.media.tts import TTSBackend
-from creatorforge.media.video_assembler import FFmpegAssembler
-from creatorforge.research.searxng import SearXNGClient
-from creatorforge.research.trends import GoogleTrendsClient
-from creatorforge.youtube.client import YouTubeClient
+from creatorforge.media.subtitles import SubtitleSegment, format_ass
+from creatorforge.media.thumbnails import ThumbnailABGenerator
+from creatorforge.ports.contracts import (
+    ImageGenPort,
+    KnowledgeBridgePort,
+    PublisherPort,
+    SearchPort,
+    SubtitlePort,
+    TrendPort,
+    TTSPort,
+    VideoEditorPort,
+    VideoGenPort,
+)
 
 
 class GateNotApprovedError(PermissionError):
@@ -33,18 +40,22 @@ class StudioOrchestrator:
         self,
         *,
         repo: StudioRepository,
-        trends: GoogleTrendsClient,
-        searxng: SearXNGClient,
+        trends: TrendPort,
+        searxng: SearchPort,
         trend_agent: TrendAnalystAgent,
         fact_agent: FactCheckerAgent,
         script_agent: ScriptwriterAgent,
         storyboard_agent: StoryboardDirectorAgent,
-        tts: TTSBackend,
-        subtitles: WhisperSubtitleEngine | None,
-        comfyui: ComfyUIClient,
-        assembler: FFmpegAssembler,
+        tts: TTSPort,
+        subtitles: SubtitlePort | None,
+        comfyui: ImageGenPort,
+        assembler: VideoEditorPort,
         qa_auditor: PolicyQAAuditor,
-        youtube: YouTubeClient,
+        youtube: PublisherPort,
+        video_gen: VideoGenPort | None = None,
+        knowledge_bridge: KnowledgeBridgePort | None = None,
+        quality_scorer: TurkishQualityScorer | None = None,
+        thumbnail_gen: ThumbnailABGenerator | None = None,
         work_dir: Path = Path("data/episodes"),
     ) -> None:
         self.repo = repo
@@ -60,6 +71,10 @@ class StudioOrchestrator:
         self.assembler = assembler
         self.qa_auditor = qa_auditor
         self.youtube = youtube
+        self.video_gen = video_gen
+        self.knowledge_bridge = knowledge_bridge
+        self.quality_scorer = quality_scorer or TurkishQualityScorer()
+        self.thumbnail_gen = thumbnail_gen or ThumbnailABGenerator()
         self.work_dir = work_dir
 
     async def run_ideation(self, *, project_id: int, niche: str, fmt: str = "short") -> list[TopicProposal]:

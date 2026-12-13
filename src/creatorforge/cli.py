@@ -11,6 +11,8 @@ import uvicorn
 from creatorforge.config import ModelRegistry, load_settings
 from creatorforge.db.database import Database
 from creatorforge.gpu.lease_manager import get_gpu_telemetry
+from creatorforge.mcp.server import main as mcp_main
+from creatorforge.plugins.registry import PluginRegistry
 
 app = typer.Typer(help="CreatorForge: Local-first AI YouTube studio CLI.")
 
@@ -44,6 +46,16 @@ def doctor() -> None:
     registry = ModelRegistry.from_yaml(cfg.registry_path)
     safe_count = sum(1 for m in registry.list_all() if m.commercial_safe)
     typer.echo(f"Model Registry: {safe_count} commercial-safe, {len(registry.list_all()) - safe_count} blocked")
+
+    plugins = PluginRegistry.build_default(cfg.registry_path.parent / "plugins.yaml")
+    typer.echo(f"Plugins: {len(plugins.list_domains())} domains registered")
+    typer.echo(f"LocalAgentBridge: {'configured' if shutil.which('lab') else 'not on PATH (optional)'}")
+
+
+@app.command("mcp-serve")
+def mcp_serve() -> None:
+    """Start CreatorForge MCP STDIO server for LocalAgentBridge and host agents."""
+    mcp_main()
 
 
 @app.command("serve")

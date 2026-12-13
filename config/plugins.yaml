@@ -1,0 +1,19 @@
+# Active plugin selection per domain.
+# Swap any adapter name here (or install external packages via creatorforge.plugins entry_points).
+active_plugins:
+  llm: ollama
+  tts: qwen3_tts
+  image_gen: comfyui_flux
+  video_gen: null_video
+  subtitles: faster_whisper
+  trends: google_trends
+  search: searxng
+  stock_media: openverse
+  video_editor: ffmpeg_nvenc
+  publisher: youtube_api
+  knowledge_bridge: lab_bridge
+
+lab_bridge:
+  command: "lab"
+  args: ["mcp-serve"]
+  default_vault_id: "second_brain"

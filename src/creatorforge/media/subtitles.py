@@ -18,6 +18,15 @@ class SubtitleSegment:
     text: str
 
 
+@dataclass(slots=True)
+class WordTiming:
+    """Word-level timestamp for karaoke ASS highlighting."""
+
+    word: str
+    start: float
+    end: float
+
+
 def _fmt_srt_time(seconds: float) -> str:
     ms = round(seconds * 1000)
     hrs, ms = divmod(ms, 3_600_000)
@@ -67,6 +76,42 @@ def format_ass(segments: list[SubtitleSegment], aspect_ratio: str = "9:16") -> s
         for s in segments
     ]
     return header + "\n".join(events) + "\n"
+
+
+def format_karaoke_ass(
+    words: list[WordTiming],
+    aspect_ratio: str = "9:16",
+    words_per_line: int = 4,
+) -> str:
+    """Render word-by-word highlighted ASS karaoke subtitles using {\\k<cs>} tags."""
+    res_x, res_y = (1080, 1920) if aspect_ratio == "9:16" else (1920, 1080)
+    font_size = 82 if aspect_ratio == "9:16" else 56
+    margin_v = 440 if aspect_ratio == "9:16" else 75
+
+    header = (
+        "[Script Info]\n"
+        "ScriptType: v4.00+\n"
+        f"PlayResX: {res_x}\n"
+        f"PlayResY: {res_y}\n\n"
+        "[V4+ Styles]\n"
+        "Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, "
+        "Bold, Italic, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding\n"
+        f"Style: Karaoke,Segoe UI,{font_size},&H0000D7FF,&H00FFFFFF,&H00000000,&H80000000,-1,0,1,4,1,2,40,40,{margin_v},1\n\n"
+        "[Events]\n"
+        "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n"
+    )
+    lines: list[str] = []
+    for i in range(0, len(words), words_per_line):
+        chunk = words[i : i + words_per_line]
+        start_t = _fmt_ass_time(chunk[0].start)
+        end_t = _fmt_ass_time(chunk[-1].end)
+        k_parts = [
+            f"{{\\k{max(1, round((w.end - w.start) * 100))}}}{w.word.strip()}"
+            for w in chunk
+            if w.word.strip()
+        ]
+        lines.append(f"Dialogue: 0,{start_t},{end_t},Karaoke,,0,0,0,,{' '.join(k_parts)}")
+    return header + "\n".join(lines) + "\n"
 
 
 class WhisperSubtitleEngine:

@@ -15,6 +15,7 @@ from creatorforge.config import ModelRegistry, Settings, load_settings
 from creatorforge.db.database import Database
 from creatorforge.db.repositories import StudioRepository
 from creatorforge.gpu.lease_manager import get_gpu_telemetry
+from creatorforge.plugins.registry import PluginRegistry
 
 TEMPLATES_DIR = Path(__file__).with_name("templates")
 
@@ -40,13 +41,15 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     db.initialize()
     repo = StudioRepository(db)
     registry = ModelRegistry.from_yaml(cfg.registry_path)
+    plugin_registry = PluginRegistry.build_default(cfg.registry_path.parent / "plugins.yaml")
     templates = Jinja2Templates(directory=str(TEMPLATES_DIR))
 
-    app = FastAPI(title=cfg.app_name, version="0.1.0")
+    app = FastAPI(title=cfg.app_name, version="0.2.0")
     app.state.settings = cfg
     app.state.db = db
     app.state.repo = repo
     app.state.registry = registry
+    app.state.plugin_registry = plugin_registry
 
     @app.get("/health")
     def health() -> dict[str, Any]:
@@ -66,6 +69,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @app.get("/api/models")
     def list_models() -> list[dict[str, Any]]:
         return [m.model_dump() for m in registry.list_all()]
+
+    @app.get("/api/plugins")
+    def list_plugins() -> dict[str, Any]:
+        return {
+            "active": plugin_registry.config.active_plugins,
+            "available": plugin_registry.list_domains(),
+            "lab_bridge": plugin_registry.config.lab_bridge,
+        }
 
     @app.get("/api/projects")
     def list_projects() -> list[dict[str, Any]]:

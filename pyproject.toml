@@ -20,6 +20,7 @@ dependencies = [
     "typer>=0.12.5",
     "pyyaml>=6.0.2",
     "keyring>=25.0.0",
+    "pillow>=10.4.0",
 ]
 
 [project.optional-dependencies]
@@ -31,6 +32,22 @@ dev = [
 
 [project.scripts]
 creatorforge = "creatorforge.cli:app"
+
+[project.entry-points."creatorforge.plugins"]
+ollama = "creatorforge.llm.ollama_client:OllamaClient"
+qwen3_tts = "creatorforge.media.tts:Qwen3TTSBackend"
+piper_tts = "creatorforge.media.tts:PiperCLIBackend"
+comfyui_flux = "creatorforge.media.comfyui:ComfyUIClient"
+wan21_video = "creatorforge.media.video_gen:Wan21ComfyAdapter"
+ltx_video = "creatorforge.media.video_gen:LTXVideoComfyAdapter"
+null_video = "creatorforge.media.video_gen:NullVideoGenAdapter"
+faster_whisper = "creatorforge.media.subtitles:WhisperSubtitleEngine"
+google_trends = "creatorforge.research.trends:GoogleTrendsClient"
+searxng = "creatorforge.research.searxng:SearXNGClient"
+openverse = "creatorforge.media.openverse:OpenverseClient"
+ffmpeg_nvenc = "creatorforge.media.video_assembler:FFmpegAssembler"
+youtube_api = "creatorforge.youtube.client:YouTubeClient"
+lab_bridge = "creatorforge.bridge.lab_client:LABMcpClient"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/creatorforge"]
