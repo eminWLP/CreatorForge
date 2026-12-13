@@ -14,13 +14,14 @@ from creatorforge.agents.qa_auditor import PolicyQAAuditor, QAReport
 from creatorforge.agents.quality_scorer import TurkishQualityScorer
 from creatorforge.agents.schemas import StoryboardPlan, TopicProposal
 from creatorforge.db.repositories import StudioRepository
-from creatorforge.media.subtitles import SubtitleSegment, format_ass
+from creatorforge.media.subtitles import SubtitleSegment, WordTiming, format_ass, format_karaoke_ass
 from creatorforge.media.thumbnails import ThumbnailABGenerator
 from creatorforge.ports.contracts import (
     ImageGenPort,
     KnowledgeBridgePort,
     PublisherPort,
     SearchPort,
+    StockMediaPort,
     SubtitlePort,
     TrendPort,
     TTSPort,
@@ -52,6 +53,7 @@ class StudioOrchestrator:
         assembler: VideoEditorPort,
         qa_auditor: PolicyQAAuditor,
         youtube: PublisherPort,
+        stock_media: StockMediaPort | None = None,
         video_gen: VideoGenPort | None = None,
         knowledge_bridge: KnowledgeBridgePort | None = None,
         quality_scorer: TurkishQualityScorer | None = None,
@@ -71,22 +73,41 @@ class StudioOrchestrator:
         self.assembler = assembler
         self.qa_auditor = qa_auditor
         self.youtube = youtube
+        self.stock_media = stock_media
         self.video_gen = video_gen
         self.knowledge_bridge = knowledge_bridge
         self.quality_scorer = quality_scorer or TurkishQualityScorer()
         self.thumbnail_gen = thumbnail_gen or ThumbnailABGenerator()
         self.work_dir = work_dir
 
-    async def run_ideation(self, *, project_id: int, niche: str, fmt: str = "short") -> list[TopicProposal]:
-        """Stage 1: Fetch TR trends and propose scored topics (stops at Gate 1)."""
+    async def run_ideation(
+        self,
+        *,
+        project_id: int,
+        niche: str,
+        fmt: str = "short",
+        vault_id: str | None = None,
+    ) -> list[TopicProposal]:
+        """Stage 1: Fetch TR trends (+ optional LAB Obsidian Second Brain) and propose scored topics."""
         items = await self.trends.fetch_trending(geo="TR", limit=15)
-        proposals = await self.trend_agent.propose_topics(niche=niche, trends=items, fmt=fmt)
+        enriched_niche = niche
+        if self.knowledge_bridge is not None and vault_id:
+            try:
+                brain = await self.knowledge_bridge.query_second_brain(
+                    vault_id, f"{niche} için öne çıkan fikirleri özetle"
+                )
+                note_hint = str(brain.get("answer", "")).strip()
+                if note_hint:
+                    enriched_niche = f"{niche} | Second Brain: {note_hint[:240]}"
+            except (RuntimeError, OSError, ValueError):
+                pass
+        proposals = await self.trend_agent.propose_topics(niche=enriched_niche, trends=items, fmt=fmt)
         if proposals:
             self.repo.create_episode(project_id=project_id, title=proposals[0].title, fmt=fmt)
         return proposals
 
     async def run_scripting(self, *, episode_id: int) -> StoryboardPlan:
-        """Stage 2 (requires Gate 1): Fact-check, write Turkish script, plan storyboard (stops at Gate 2)."""
+        """Stage 2 (requires Gate 1): Fact-check, write Turkish script, score quality, plan storyboard."""
         ep = self.repo.get_episode(episode_id)
         if not ep["topic_approved"]:
             raise GateNotApprovedError(f"Episode {episode_id}: Gate 1 (topic_approved) required.")
@@ -95,6 +116,18 @@ class StudioOrchestrator:
         dossier = await self.fact_agent.verify_topic(ep["title"], results)
         lessons = self.repo.search_lessons("scriptwriter", query=ep["title"], limit=5)
         script = await self.script_agent.write_script(dossier=dossier, fmt=ep["format"], lessons=lessons)
+
+        quality = self.quality_scorer.score_script(
+            hook=script.hook,
+            body=" ".join(script.body_paragraphs),
+            cta=script.cta,
+        )
+        if quality.score < 70.0 and quality.suggestions:
+            script = await self.script_agent.write_script(
+                dossier=dossier,
+                fmt=ep["format"],
+                lessons=lessons + quality.suggestions,
+            )
 
         full_script = f"{script.hook}\n\n" + "\n\n".join(script.body_paragraphs) + f"\n\n{script.cta}"
         self.repo.update_episode_script(episode_id, full_script, status="script_review")
@@ -141,7 +174,34 @@ class StudioOrchestrator:
                 commercial_safe=True,
             )
             clip_path = ep_dir / f"clip_{scene.scene_index:02d}.mp4"
-            if run_ffmpeg:
+            if self.stock_media is not None and scene.openverse_query:
+                try:
+                    stock_hits = await self.stock_media.search_images(scene.openverse_query, limit=1)
+                    if stock_hits:
+                        hit = stock_hits[0]
+                        self.repo.register_asset(
+                            episode_id=episode_id,
+                            asset_type="image",
+                            file_path=hit.url,
+                            source_provider="openverse",
+                            license_type=f"{hit.license}-{hit.license_version}",
+                            commercial_safe=True,
+                            attribution_text=hit.attribution,
+                            source_url=hit.foreign_landing_url,
+                        )
+                except (RuntimeError, OSError, ValueError):
+                    pass
+
+            generated_i2v: Path | None = None
+            if self.video_gen is not None:
+                generated_i2v = await self.video_gen.generate_clip(
+                    prompt=scene.visual_prompt,
+                    output_path=clip_path,
+                    image_path=img_path,
+                    duration_sec=scene.duration_sec,
+                    aspect_ratio=storyboard.aspect_ratio,
+                )
+            if generated_i2v is None and run_ffmpeg:
                 kb_cmd = self.assembler.build_ken_burns_cmd(
                     image_path=img_path,
                     output_path=clip_path,
@@ -149,15 +209,34 @@ class StudioOrchestrator:
                     aspect_ratio=storyboard.aspect_ratio,
                 )
                 self.assembler.run(kb_cmd)
-            scene_clips.append(clip_path)
+            scene_clips.append(generated_i2v or clip_path)
 
-        segments = (
-            await self.subtitles.transcribe(voice_path, language="tr")
-            if self.subtitles is not None
-            else [SubtitleSegment(start=0.0, end=4.0, text=ep["title"])]
-        )
         ass_path = ep_dir / "subtitles.ass"
-        ass_path.write_text(format_ass(segments, aspect_ratio=storyboard.aspect_ratio), encoding="utf-8")
+        transcribe_words = getattr(self.subtitles, "transcribe_words", None) if self.subtitles else None
+        if callable(transcribe_words):
+            words: list[WordTiming] = await transcribe_words(voice_path, language="tr")
+            ass_path.write_text(format_karaoke_ass(words, aspect_ratio=storyboard.aspect_ratio), encoding="utf-8")
+        else:
+            segments = (
+                await self.subtitles.transcribe(voice_path, language="tr")
+                if self.subtitles is not None
+                else [SubtitleSegment(start=0.0, end=4.0, text=ep["title"])]
+            )
+            ass_path.write_text(format_ass(segments, aspect_ratio=storyboard.aspect_ratio), encoding="utf-8")
+
+        thumb_variants = self.thumbnail_gen.generate_variants(
+            output_dir=ep_dir / "thumbnails",
+            headlines=[ep["title"], f"{ep['title']}!", "Bunu Biliyor muydun?"],
+        )
+        for tv in thumb_variants:
+            self.repo.register_asset(
+                episode_id=episode_id,
+                asset_type="thumbnail",
+                file_path=str(tv.image_path),
+                source_provider="thumbnail_ab",
+                license_type="ORIGINAL",
+                commercial_safe=True,
+            )
 
         concat_path = ep_dir / "concat.txt"
         concat_path.write_text("\n".join(f"file '{p.resolve().as_posix()}'" for p in scene_clips), encoding="utf-8")

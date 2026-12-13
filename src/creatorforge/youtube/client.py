@@ -153,6 +153,21 @@ class YouTubeClient:
         repo.set_episode_status(episode_id, "uploaded", youtube_video_id=video_id)
         return video_id
 
+    async def set_thumbnail(self, *, video_id: str, thumbnail_path: Path) -> bool:
+        """Upload a custom 1280x720 thumbnail via YouTube Data API thumbnails.set."""
+        async with httpx.AsyncClient(timeout=self.timeout_sec, transport=self._transport) as client:
+            resp = await client.post(
+                f"{self.UPLOAD_BASE}/thumbnails/set",
+                params={"videoId": video_id, "uploadType": "media"},
+                headers={
+                    "Authorization": f"Bearer {self.access_token}",
+                    "Content-Type": "image/png",
+                },
+                content=thumbnail_path.read_bytes(),
+            )
+            resp.raise_for_status()
+            return True
+
     async def fetch_channel_analytics(
         self,
         *,

@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "creatorforge"
-version = "0.1.0"
+version = "1.0.0"
 description = "Fully free, local-first autonomous AI YouTube production studio for Windows 11 & 8GB VRAM GPUs."
 readme = "README.md"
 requires-python = ">=3.11"
@@ -57,6 +57,7 @@ packages = ["src/creatorforge"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 asyncio_mode = "auto"
+markers = ["live: opt-in tests requiring local RTX 4060 GPU, Ollama, and FFmpeg"]
 
 [tool.ruff]
 line-length = 100

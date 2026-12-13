@@ -110,3 +110,16 @@ CREATE TRIGGER IF NOT EXISTS memory_lessons_ad AFTER DELETE ON memory_lessons BE
     VALUES ('delete', old.id, old.agent_role, old.lesson_text);
 END;
 
+CREATE TABLE IF NOT EXISTS jobs (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    episode_id INTEGER REFERENCES episodes(id) ON DELETE CASCADE,
+    stage TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'queued' CHECK(status IN ('queued', 'running', 'completed', 'failed')),
+    progress_pct INTEGER NOT NULL DEFAULT 0,
+    message TEXT DEFAULT '',
+    error TEXT DEFAULT '',
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+

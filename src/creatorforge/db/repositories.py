@@ -271,6 +271,45 @@ class StudioRepository:
             ).fetchall()
             return [dict(r) for r in rows]
 
+    def create_job(self, *, episode_id: int | None, stage: str, message: str = "") -> int:
+        with self.db.connect() as conn:
+            cur = conn.execute(
+                "INSERT INTO jobs (episode_id, stage, status, progress_pct, message) VALUES (?, ?, 'queued', 0, ?)",
+                (episode_id, stage, message),
+            )
+            return int(cur.lastrowid or 0)
+
+    def update_job(
+        self,
+        job_id: int,
+        *,
+        status: str,
+        progress_pct: int = 0,
+        message: str = "",
+        error: str = "",
+    ) -> None:
+        with self.db.connect() as conn:
+            conn.execute(
+                """
+                UPDATE jobs
+                SET status = ?, progress_pct = ?, message = ?, error = ?, updated_at = datetime('now')
+                WHERE id = ?
+                """,
+                (status, progress_pct, message, error, job_id),
+            )
+
+    def get_job(self, job_id: int) -> dict[str, Any]:
+        with self.db.connect() as conn:
+            row = conn.execute("SELECT * FROM jobs WHERE id = ?", (job_id,)).fetchone()
+            if row is None:
+                raise KeyError(f"Job {job_id} not found")
+            return dict(row)
+
+    def list_jobs(self, limit: int = 20) -> list[dict[str, Any]]:
+        with self.db.connect() as conn:
+            rows = conn.execute("SELECT * FROM jobs ORDER BY id DESC LIMIT ?", (limit,)).fetchall()
+            return [dict(r) for r in rows]
+
     def _log(
         self,
         conn: Any,

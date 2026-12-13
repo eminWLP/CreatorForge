@@ -141,3 +141,19 @@ class WhisperSubtitleEngine:
             ]
             del model
             return segments
+
+    async def transcribe_words(self, audio_path: Path, language: str = "tr") -> list[WordTiming]:
+        """Return word-level timestamps for karaoke ASS subtitles."""
+        async with self.lease_manager.lease(f"asr:{self.spec.name}", self.spec.vram_mb):
+            from faster_whisper import WhisperModel
+
+            model = WhisperModel(self.model_size, device="cuda", compute_type="int8")
+            raw_segments, _ = model.transcribe(str(audio_path), language=language, word_timestamps=True)
+            words: list[WordTiming] = []
+            for seg in raw_segments:
+                for w in getattr(seg, "words", None) or []:
+                    token = str(w.word).strip()
+                    if token:
+                        words.append(WordTiming(word=token, start=float(w.start), end=float(w.end)))
+            del model
+            return words

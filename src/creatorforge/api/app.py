@@ -5,12 +5,13 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
-from fastapi import FastAPI, Form, HTTPException, Request
+from fastapi import BackgroundTasks, FastAPI, Form, HTTPException, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.templating import Jinja2Templates
 from pydantic import BaseModel
 
 from creatorforge.agents.qa_auditor import PolicyQAAuditor
+from creatorforge.bootstrap import build_orchestrator
 from creatorforge.config import ModelRegistry, Settings, load_settings
 from creatorforge.db.database import Database
 from creatorforge.db.repositories import StudioRepository
@@ -167,6 +168,33 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 )
         repo.update_episode_script(episode_id, script_text)
         return RedirectResponse(url="/", status_code=303)
+
+    @app.get("/api/jobs")
+    def list_jobs(limit: int = 20) -> list[dict[str, Any]]:
+        return repo.list_jobs(limit=limit)
+
+    @app.get("/api/jobs/{job_id}")
+    def get_job(job_id: int) -> dict[str, Any]:
+        try:
+            return repo.get_job(job_id)
+        except KeyError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+    @app.post("/api/episodes/{episode_id}/script-run", status_code=202)
+    def trigger_scripting(episode_id: int, background_tasks: BackgroundTasks) -> dict[str, Any]:
+        job_id = repo.create_job(episode_id=episode_id, stage="scripting", message="Queued scripting job")
+
+        async def _run() -> None:
+            repo.update_job(job_id, status="running", progress_pct=20, message="Fact-checking & drafting script")
+            try:
+                orch = build_orchestrator(cfg, repo=repo)
+                await orch.run_scripting(episode_id=episode_id)
+                repo.update_job(job_id, status="completed", progress_pct=100, message="Ready for Gate 2 review")
+            except (PermissionError, RuntimeError, OSError, ValueError) as exc:
+                repo.update_job(job_id, status="failed", progress_pct=0, error=str(exc))
+
+        background_tasks.add_task(_run)
+        return {"job_id": job_id, "status": "queued"}
 
     @app.get("/api/episodes/{episode_id}/qa")
     def episode_qa(episode_id: int) -> dict[str, Any]:

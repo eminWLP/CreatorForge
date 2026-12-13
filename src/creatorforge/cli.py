@@ -80,6 +80,51 @@ def run_eval(
     )
 
 
+@app.command("promote-prompt")
+def promote_prompt(
+    role: str = typer.Option("scriptwriter", help="Agent role in prompt_versions."),
+    version_tag: str = typer.Option(..., help="Candidate version tag."),
+    eval_score: float = typer.Option(..., help="Measured eval_score (0-100) from `creatorforge eval`."),
+) -> None:
+    """Promote a candidate prompt version only if it beats the currently active eval_score."""
+    cfg = load_settings()
+    db = Database(cfg.db_path)
+    db.initialize()
+    from creatorforge.db.repositories import StudioRepository
+
+    repo = StudioRepository(db)
+    active = repo.get_active_prompt_version(role)
+    current_best = float(active["eval_score"] or 0.0) if active else 0.0
+    if eval_score <= current_best:
+        typer.echo(f"Rejected: candidate {eval_score:.1f} <= active {current_best:.1f}")
+        raise typer.Exit(code=1)
+    pv_id = repo.create_prompt_version(
+        agent_role=role,
+        version_tag=version_tag,
+        template_text=f"Promoted from eval score {eval_score:.1f}",
+        eval_score=eval_score,
+        activate=True,
+    )
+    typer.echo(f"Promoted {role} -> {version_tag} (id={pv_id}, score={eval_score:.1f})")
+
+
+@app.command("youtube-auth")
+def youtube_auth(
+    account: str = typer.Option("default", help="Keyring account label."),
+    client_id: str = typer.Option(..., prompt=True, help="Google OAuth2 Desktop client_id."),
+    client_secret: str = typer.Option(..., prompt=True, hide_input=True, help="Google OAuth2 client_secret."),
+    refresh_token: str = typer.Option(..., prompt=True, hide_input=True, help="OAuth2 refresh_token."),
+) -> None:
+    """Store YouTube OAuth2 credentials securely in Windows Credential Manager."""
+    from creatorforge.youtube.auth import YouTubeCredentialStore, YouTubeTokens
+
+    YouTubeCredentialStore().save(
+        account,
+        YouTubeTokens(access_token="", refresh_token=refresh_token, client_id=client_id, client_secret=client_secret),
+    )
+    typer.echo(f"Saved YouTube credentials for '{account}' in Windows Credential Manager.")
+
+
 @app.command("serve")
 def serve(host: str = "127.0.0.1", port: int = 8420) -> None:
     """Start the CreatorForge local web dashboard."""

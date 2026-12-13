@@ -51,7 +51,20 @@ async def test_orchestrator_end_to_end_gates(tmp_path: Path) -> None:
     llm_responses = [
         {"proposals": [{"title": "Mars Kolonisi", "angle": "Su keşfi", "format": "short", "score": 9.0, "rationale": "Trend"}]},
         {"topic": "Mars Kolonisi", "summary": "Mars'ta buz bulundu", "claims": [{"claim": "Kutuplarda buz var", "source_url": "https://nasa.gov", "confidence": 0.99}]},
-        {"title": "Mars Kolonisi", "hook": "Mars'ta su bulundu!", "body_paragraphs": [" ".join(["kelime"] * 30)], "cta": "Abone ol", "estimated_duration_sec": 45},
+        {
+            "title": "Mars Kolonisi",
+            "hook": "Mars yüzeyinde gerçekten içilebilir su bulundu mu?",
+            "body_paragraphs": [
+                (
+                    "NASA uzay araçları kızıl gezegenin kutup bölgelerinde büyük buz kütleleri tespit etti. "
+                    "Bilim insanları bu keşfin gelecekteki insanlı görevler için kritik olduğunu söylüyor. "
+                    "Su yalnızca içmek için değil aynı zamanda roket yakıtı üretmek için de kullanılacak. "
+                    "Önümüzdeki yıllarda ilk kalıcı üs planları hız kazanıyor."
+                )
+            ],
+            "cta": "Daha fazla uzay içeriği için abone ol!",
+            "estimated_duration_sec": 45,
+        },
         {"episode_title": "Mars Kolonisi", "aspect_ratio": "9:16", "contains_synthetic_media": True, "scenes": [{"scene_index": 1, "narration_text": "Mars", "visual_prompt": "mars surface", "openverse_query": "mars", "duration_sec": 4.0}]},
     ]
     llm_idx = 0
